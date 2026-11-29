@@ -42,7 +42,7 @@ class DatabaseSeeder extends Seeder
             RecruitmentApplicationSeeder::class,
 
             UserCertificateSeeder::class,
-            DocumentTypeSeeder::class
+            DocumentTypeSeeder::class,
             UserDocumentSeeder::class,
         ]);
     }

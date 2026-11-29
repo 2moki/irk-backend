@@ -38,6 +38,11 @@ class AcademicYear extends Model
         return $this->hasMany(Recruitment::class);
     }
 
+    public function billingGroups(): HasMany
+    {
+        return $this->hasMany(BillingGroup::class);
+    }
+
     /**
      * @return array<string, string>
      */

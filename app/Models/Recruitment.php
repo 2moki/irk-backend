@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property-read RecruitmentStatus $status
@@ -26,13 +27,52 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'major_id',
     'academic_year_id',
     'cost_id',
+    'billing_group_id',
     'is_suspended',
 ])]
 class Recruitment extends Model
 {
     /** @use HasFactory<RecruitmentFactory> */
     use HasFactory;
+protected static function booted(): void
+{
+    static::saving(function (Recruitment $recruitment): void {
+        $academicYear = AcademicYear::query()
+            ->find($recruitment->academic_year_id);
 
+        if (!$academicYear) {
+            return;
+        }
+
+        $usesBillingGroups = $academicYear->billing_type
+            === \App\Enums\BillingType::EACH_GROUP_SEPARATELY;
+
+        if ($usesBillingGroups && blank($recruitment->billing_group_id)) {
+            throw ValidationException::withMessages([
+                'billing_group_id' => __('A billing group is required for this academic year.'),
+            ]);
+        }
+
+        if (!$usesBillingGroups && filled($recruitment->billing_group_id)) {
+            throw ValidationException::withMessages([
+                'billing_group_id' => __('Billing groups are not allowed for this billing type.'),
+            ]);
+        }
+
+        if (filled($recruitment->billing_group_id)) {
+            $belongsToAcademicYear = BillingGroup::query()
+                ->whereKey($recruitment->billing_group_id)
+                ->where('academic_year_id', $recruitment->academic_year_id)
+                ->exists();
+
+            if (!$belongsToAcademicYear) {
+                throw ValidationException::withMessages([
+                    'billing_group_id' => __('The selected billing group does not belong to the selected academic year.'),
+                ]);
+            }
+        }
+    });
+}
     /**
      * @return BelongsTo<Major, $this>
      */
@@ -55,6 +95,11 @@ class Recruitment extends Model
     public function cost(): BelongsTo
     {
         return $this->belongsTo(Cost::class);
+    }
+
+    public function billingGroup(): BelongsTo
+    {
+        return $this->belongsTo(BillingGroup::class);
     }
 
     /**

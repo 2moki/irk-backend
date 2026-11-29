@@ -19,15 +19,21 @@ class AcademicYearForm
                     ->required()
                     ->unique()
                     ->options(function (): array {
-                        $years = range(now()->addYears(5)->format('Y'), now()->subYears(5)->format('Y'));
+                        $years = range(
+                            now()->addYears(5)->format('Y'),
+                            now()->subYears(5)->format('Y')
+                        );
+
                         return array_combine($years, $years);
                     })
                     ->searchable(),
+
                 Select::make('billing_type')
                     ->label(__('billing_types.billing_type'))
                     ->options(BillingType::class)
                     ->selectablePlaceholder(false)
                     ->required(),
+
                 Select::make('grade_mapping_id')
                     ->label(__('academic_years.grade_mapping'))
                     ->relationship('gradeMapping', 'name')
