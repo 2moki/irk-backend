@@ -24,36 +24,61 @@ class DocumentsController extends Controller
     private const THUMBNAIL_WIDTH = 128;
     private const THUMBNAIL_HEIGHT = 128;
 
-    public function store(Request $request) : Response {
-        $validated = $request->validate([
-            'type' => ['required', Rule::enum(DocumentType::class)],
-            'document' => ['required', 'file', 'mimes:pdf,jpg,png', 'max:5120'], // max 5MB
-        ]);
+    public function store(Request $request): Response
+{
+    $validated = $request->validate([
+        'type' => ['required', Rule::enum(DocumentType::class)],
+        'document' => [
+            'required',
+            'file',
+            'mimes:jpg,jpeg,png',
+            'max:5120',
+        ],
+    ]);
 
-        if ($request->hasFile('document')) {
-            $path = $request->file('document')->store(self::DOCUMENT_DIRECTORY);
-            $user = $request->user();
-            UserDocument::create([
-                'user_id' => $user->id,
-                'document_type' => $validated['type'],
-                'file_path' =>"",
-                'file_name' => basename($path),
-                'document_status' => DocumentStatus::PENDING,
-            ]);
-            
-            $thumbDir = storage_path('app/private/' . self::THUMBNAIL_DIRECTORY . '/');
-            File::ensureDirectoryExists($thumbDir);
-            $manager = new ImageManager(Driver::class);
-            $image = $manager->decodePath(Storage::path($path));
-            $image->scaleDown(self::THUMBNAIL_WIDTH,self::THUMBNAIL_HEIGHT);
-            $encoded = $image->encodeUsingFormat(Format::WEBP);
+    $file = $request->file('document');
 
-            $thumbName = basename($path) . '.webp';
-            $encoded->save($thumbDir . $thumbName);
-        }
-
-        return response()->json(['message' => 'Plik zapisany', 'path' => $path]);
+    if (!$file) {
+        return response()->json([
+            'message' => 'Nie przesłano pliku.',
+        ], 422);
     }
+
+    $path = $file->store(self::DOCUMENT_DIRECTORY);
+
+    $user = $request->user();
+
+    UserDocument::create([
+        'user_id' => $user->id,
+        'document_type' => $validated['type'],
+        'file_path' => $path,
+        'file_name' => basename($path),
+        'document_status' => DocumentStatus::PENDING,
+    ]);
+
+    // Miniatury generujemy wyłącznie dla JPG i PNG.
+    if (in_array($file->getMimeType(), ['image/jpeg', 'image/png'], true)) {
+        $thumbDir = storage_path('app/private/' . self::THUMBNAIL_DIRECTORY . '/');
+
+        File::ensureDirectoryExists($thumbDir);
+
+        $manager = new ImageManager(Driver::class);
+
+        $image = $manager->decodePath(Storage::path($path));
+        $image->scaleDown(self::THUMBNAIL_WIDTH, self::THUMBNAIL_HEIGHT);
+
+        $encoded = $image->encodeUsingFormat(Format::WEBP);
+
+        $thumbName = basename($path) . '.webp';
+
+        $encoded->save($thumbDir . $thumbName);
+    }
+
+    return response()->json([
+        'message' => 'Plik zapisany',
+        'path' => $path,
+    ]);
+}
 
     public function all(Request $request) : Response {
         $validated = $request->validate([
@@ -74,23 +99,57 @@ class DocumentsController extends Controller
 
     }
 
-    public function full(UserDocument $document) : Response {
-        $dir = storage_path('app/private/' . self::DOCUMENT_DIRECTORY);
-        $path = "$dir/$document->file_name.webp";
-
-        abort_unless(Storage::disk('local')->exists($path), 404);
-
+    public function full(UserDocument $document): Response
+    {
         $disk = Storage::disk('local');
+
+        // file_name zawiera oryginalną nazwę wraz z rozszerzeniem.
+        $path = self::DOCUMENT_DIRECTORY . '/' . $document->file_name;
+
+        abort_unless($disk->exists($path), 404);
+
         return response()->file($disk->path($path));
     }
 
-    public function thumbnail(UserDocument $document) : Response {
-        $dir = storage_path('app/private/' . self::THUMBNAIL_DIRECTORY);
-        $path = "$dir/$document->file_name.webp";
+    public function thumbnail(UserDocument $document): Response
+    {
+        $disk = Storage::disk('local');
 
-        // abort_unless(Storage::disk('local')->exists($path), 404, $path);
+        $path = self::THUMBNAIL_DIRECTORY . '/' . $document->file_name . '.webp';
+
+        abort_unless($disk->exists($path), 404);
+
+        return response()->file($disk->path($path));
+    }
+
+    public function destroy(Request $request, UserDocument $document): Response
+    {
+        // Kandydat może usunąć tylko własny dokument.
+        abort_unless(
+            $document->user_id === $request->user()->id,
+            404
+        );
 
         $disk = Storage::disk('local');
-        return response()->file($path);
+
+        // Ścieżka oryginalnego pliku.
+        $originalPath = $document->file_path ?: (
+            self::DOCUMENT_DIRECTORY . '/' . $document->file_name
+        );
+
+        // Ścieżka miniatury.
+        $thumbnailPath = self::THUMBNAIL_DIRECTORY . '/'
+            . $document->file_name . '.webp';
+
+        // Usuń oryginał i miniaturę.
+        $disk->delete($originalPath);
+        $disk->delete($thumbnailPath);
+
+        // Usuń rekord z bazy danych.
+        $document->delete();
+
+        return response()->json([
+            'message' => 'Dokument został usunięty.',
+        ]);
     }
 }

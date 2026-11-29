@@ -42,6 +42,10 @@ Route::middleware(['throttle:api', Localization::class])->prefix('v1')->as('v1:'
             //Lista z miniaturkami danego typu
             Route::get('/', [DocumentsController::class, 'all'])
                 ->name('v1:documents:all');
+            Route::delete('/{document}', [
+                DocumentsController::class,
+                'destroy',
+            ]);
         });
         Route::prefix('recruitments')
             ->as('recruitments:')

@@ -9,6 +9,7 @@ use App\Filament\Resources\AcademicYears\Pages\EditAcademicYear;
 use App\Filament\Resources\AcademicYears\Pages\ListAcademicYears;
 use App\Filament\Resources\AcademicYears\Schemas\AcademicYearForm;
 use App\Filament\Resources\AcademicYears\Tables\AcademicYearsTable;
+use App\Filament\Resources\AcademicYears\RelationManagers\BillingGroupsRelationManager;
 use App\Models\AcademicYear;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -45,7 +46,7 @@ class AcademicYearResource extends Resource
     public static function getRelations(): array
     {
         return [
-
+                BillingGroupsRelationManager::class,
         ];
     }
 

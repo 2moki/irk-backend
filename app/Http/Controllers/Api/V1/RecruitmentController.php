@@ -22,7 +22,12 @@ class RecruitmentController extends Controller
         $this->authorize('viewAny', Recruitment::class);
 
         $recruitments = QueryBuilder::for(Recruitment::class)
-            ->allowedIncludes('major', 'cost', 'academicYear')
+            ->allowedIncludes(
+                'major',
+                'cost',
+                'academicYear',
+                'billingGroup',
+            )
             ->allowedFilters(
                 AllowedFilter::partial('major_name', 'major.name'),
                 AllowedFilter::custom('status', new RecruitmentStatusFilter()),
@@ -37,7 +42,9 @@ class RecruitmentController extends Controller
                 'max_points',
                 AllowedSort::custom('major_name', new MajorNameSort()),
             )
-            ->defaultSort(AllowedSort::custom('major_name', new MajorNameSort()))
+            ->defaultSort(
+                AllowedSort::custom('major_name', new MajorNameSort()),
+            )
             ->paginate(config()->integer('api.pagination.per_page'));
 
         return RecruitmentResource::collection($recruitments);
@@ -47,10 +54,19 @@ class RecruitmentController extends Controller
     {
         $this->authorize('view', $recruitment);
 
-        $recruitment = QueryBuilder::for(Recruitment::where('id', $recruitment->id))
-            ->allowedIncludes('major', 'cost', 'academicYear')
+        $recruitment = QueryBuilder::for(
+            Recruitment::where('id', $recruitment->id),
+        )
+            ->allowedIncludes(
+                'major',
+                'cost',
+                'academicYear',
+                'billingGroup',
+            )
             ->firstOrFail();
 
-        return response()->json(RecruitmentResource::make($recruitment));
+        return response()->json(
+            RecruitmentResource::make($recruitment),
+        );
     }
 }
