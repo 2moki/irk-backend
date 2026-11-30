@@ -83,7 +83,6 @@ class UserForm
                 Select::make('gender')
                     ->label('Płeć')
                     ->options(Gender::class)
-                    ->default(Gender::NOT_SPECIFIED)
                     ->required()
                     ->native(false),
 

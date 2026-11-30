@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AcademicYears\RelationManagers;
 
+use App\Enums\BillingType;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -68,7 +70,23 @@ class BillingGroupsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Dodaj grupę rozliczeniową'),
+                    ->label('Dodaj grupę rozliczeniową')
+                    ->before(function (CreateAction $action): void {
+                        $academicYear = $this->getOwnerRecord();
+
+                        if (
+                            $academicYear->billing_type !== BillingType::EACH_GROUP_SEPARATELY->value
+                        ) {
+                            Notification::make()
+                                ->warning()
+                                ->title('Nie można dodać grupy rozliczeniowej')
+                                ->body('Zmień typ rozliczenia na „Każda grupa osobno”, aby móc dodawać grupy rozliczeniowe.')
+                                ->persistent()
+                                ->send();
+
+                            $action->halt();
+                        }
+                    }),
             ])
             ->recordActions([
                 EditAction::make()

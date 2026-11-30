@@ -29,7 +29,7 @@ return new class () extends Migration {
             $table->char('pesel', 11)->nullable()->unique();
             $table->string('document_number', 30)->nullable()->unique();
             $table->date('date_of_birth');
-            $table->string('gender')->default(Gender::NOT_SPECIFIED->value);
+            $table->string('gender');
 
             $table->rememberToken();
 

@@ -26,6 +26,10 @@ class QualificationResource extends Resource
 
     protected static ?string $navigationLabel = "Kwalifikacje";
 
+    protected static ?string $modelLabel = 'Kwalifikacje';
+
+    protected static ?string $pluralModelLabel = 'Kwalifikacje';
+
     public static function form(Schema $schema): Schema
     {
         return QualificationForm::configure($schema);
